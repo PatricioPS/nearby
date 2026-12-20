@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#f6f5fa">
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <title>Nearby</title>
 <style>
 :root{--bg:#f6f5fa;--card:#fff;--fg:#14131c;--mut:#5c5a70;--line:#dcd9e8;--acc:#8a5600;--map:#e6e4ef;--road:#fff;--park:#cfe6d2;--red:#c4182b;--vio:#6a3fc4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
@@ -58,6 +59,18 @@ svg.map{width:100%;height:auto;display:block;border-radius:18px;touch-action:man
 .sheet{background:var(--card);border-radius:20px;padding:16px;margin-top:12px;display:flex;flex-direction:column;gap:8px}
 .big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
 .bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%}
+.map-wrap{height:340px;overflow:hidden;border-radius:18px;background:var(--map);position:relative}
+#event-map{width:100%;height:100%;z-index:0}
+.map-placeholder{height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box}
+.map-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}
+.map-actions button:disabled{opacity:.6;cursor:wait}
+.map-actions .chip{padding:0 12px}
+.event-card{width:100%;text-align:left;border:0;color:var(--fg);font:inherit;cursor:pointer}
+.event-card.selected{outline:2px solid var(--acc)}
+.event-card .col{gap:6px}
+.event-card a{color:var(--acc)}
+.leaflet-container{font:inherit}
+.leaflet-control-attribution{font-size:10px!important}
 .set{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .sw{width:52px;height:30px;border-radius:15px;border:0;background:var(--line);position:relative;flex:none}
 .sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--mut);transition:left .15s}
@@ -74,8 +87,7 @@ const KEY='nearby.v1';
 let P={genres:{},follows:{},done:false,remind:{},alerts:{m:0,n:0},theme:'auto'};
 try{Object.assign(P,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
-const U={tab:'movies',sub:'home',src:'All',step:0,ev:true,spots:false,sel:null,active:null};
-const T0=Date.now();
+const U={tab:'movies',sub:'home',src:'All',step:0,sel:null,active:null,location:null,events:[],locating:false,loading:false,eventError:'',radius:10,requestId:0};
 
 const GL=['Action','Sci-fi','Drama','Indie','Comedy','Horror','Animation','Thriller','Documentary','Romance'];
 const PP={mara:['Mara Lindqvist','Director','ML','#3b4cca','#0f1030','Orbital Drift in cinemas · Ashfall Protocol Feb 6','In cinemas now'],
@@ -98,24 +110,15 @@ const SOON=[
 {k:'quiet',t:'Quiet Harbor',d:'Jan 23',m:'Drama · Jun Okabe-Reyes',g:['Drama','Indie'],p:['jun'],c:['#8a3b9e','#1a0f26']},
 {k:'ash',t:'Ashfall Protocol',d:'Feb 6',m:'Action · Mara Lindqvist',g:['Action','Thriller'],p:['mara'],c:['#b8892e','#2a1d08']}];
 const HREF={'Cinépolis':'https://www.cinepolis.com','Cinemex':'https://www.cinemex.com','Cineteca':'https://www.cinetecanacional.net'};
-const EV=[
-{id:'e1',n:'Rooftop Night Market',x:90,y:120,min:42,tot:60,dist:300,walk:4,info:'Entry from $80 MXN · 12 food stalls',url:'https://www.ticketmaster.com.mx'},
-{id:'e2',n:'Indie Gig',x:292,y:200,min:180,tot:240,dist:900,walk:12,info:'Tickets from $250 MXN · live set',url:'https://www.ticketmaster.com.mx'},
-{id:'e3',n:'Art Walk',x:140,y:330,min:2880,tot:4320,dist:1500,walk:19,info:'Free · guided routes',url:'https://www.eventbrite.com.mx'}].map(e=>Object.assign(e,{end:T0+e.min*60000}));
-const NS=[
-{id:'n1',n:'Ember & Rye',x:58,y:262,d:'Wood-fired kitchen · opened 6 days ago',dist:350},
-{id:'n2',n:'Mochi Lab',x:318,y:318,d:'Dessert bar · opened 2 weeks ago',dist:700},
-{id:'n3',n:'Vinyl Bar',x:262,y:78,d:'Listening bar · opened 3 days ago',dist:1100}];
-const ME={x:195,y:240};
-
 const grad=c=>`linear-gradient(160deg,${c[0]},${c[1]})`;
+function eventDate(value){
+ const date=new Date(value);
+ if(Number.isNaN(date.getTime()))return value;
+ return new Intl.DateTimeFormat(undefined,{dateStyle:'medium',...(value.includes('T')?{timeStyle:'short'}:{})}).format(date)
+}
 function score(g,p){let a=0,b=0;g.forEach(x=>{if(P.genres[x])a++});p.forEach(x=>{if(P.follows[x])b++});return Math.min(99,40+Math.min(a,2)*14+Math.min(b,2)*18)}
 function badge(f){const d=f.p.find(x=>P.follows[x]&&PP[x][1]==='Director');if(d)return'Director you follow';const a=f.p.find(x=>P.follows[x]&&PP[x][1]==='Actor');if(a)return PP[a][0]+' stars';const g=f.g.find(x=>P.genres[x]);return g?'Matches '+g:''}
 const flip=(o,k)=>{if(o[k])delete o[k];else o[k]=1;save()};
-const hms=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000);return[Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')};
-const short=ms=>{const m=Math.floor(ms/60000);return ms<=0?'End':m<90?m+'m':m<2880?Math.round(m/60)+'h':Math.round(m/1440)+'d'};
-const urg=ms=>ms<3600000?'#ff4d5e':ms<21600000?'#ffb020':'#35d0ba';
-
 function onboard(){
  if(U.step===0)return`<h1>What do you like?</h1><p class="mut">Pick as many as you want. You can change this later.</p><div class="grid2" style="margin:14px 0">${GL.map(g=>`<button class="gbtn${P.genres[g]?' on':''}" aria-pressed="${!!P.genres[g]}" data-a="g" data-v="${g}">${g}</button>`).join('')}</div><button class="cta" data-a="step" data-v="1">Continue</button><div style="text-align:center"><button class="ghost" style="border:0" data-a="skip">Skip</button></div>`;
  const n=Object.keys(P.follows).length;
@@ -141,37 +144,66 @@ function movies(){
  return h}
 
 function missions(){
- const live=EV.filter(e=>e.end>Date.now());
- let s=`<svg class="map" viewBox="0 0 390 420" role="img" aria-label="Map of nearby missions"><rect class="mb" width="390" height="420"/><rect class="pk" x="230" y="20" width="170" height="100" rx="14"/><path class="rd" stroke-width="16" d="M-10 150L400 230"/><path class="rd" stroke-width="14" d="M60 0L190 420"/><path class="rd" stroke-width="12" d="M-10 330L400 290"/><path class="rd" stroke-width="9" d="M300 0L260 420"/>`;
- const act=EV.find(e=>e.id===U.active);
- if(act)s+=`<path d="M${ME.x} ${ME.y}L${act.x} ${act.y}" stroke="#ff4d5e" stroke-width="3" stroke-dasharray="6 6" fill="none"/>`;
- s+=`<circle cx="${ME.x}" cy="${ME.y}" r="24" fill="#4aa3ff" fill-opacity=".2"/><circle cx="${ME.x}" cy="${ME.y}" r="9" fill="#4aa3ff" stroke="#fff" stroke-width="3"/>`;
- if(U.ev)live.forEach(e=>{const l=e.end-Date.now(),c=urg(l);s+=`<g data-a="pin" data-v="${e.id}" role="button" aria-label="${esc(e.n)}" transform="translate(${e.x} ${e.y})" style="cursor:pointer"><circle class="trk" r="25" ${U.sel===e.id?'stroke="var(--fg)"':''}/><circle data-ring data-end="${e.end}" data-tot="${e.tot*60000}" r="25" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="${157*(1-Math.min(1,l/(e.tot*60000)))}" transform="rotate(-90)"/><circle r="17" fill="${c}"/><text data-cd="pin" data-end="${e.end}" y="4" text-anchor="middle" font-size="12" font-weight="800" fill="#13131c">${short(l)}</text><text class="pl" y="46">${esc(e.n)}</text></g>`});
- if(U.spots)NS.forEach(n=>{s+=`<g data-a="spot" data-v="${n.id}" role="button" aria-label="${esc(n.n)}, new spot" transform="translate(${n.x} ${n.y})" style="cursor:pointer"><circle class="trk" r="22" stroke="var(--vio)" ${U.sel===n.id?'stroke-width="5"':''}/><polygon points="0,-12 3.5,-4 12,-4 5,2 8,11 0,5 -8,11 -5,2 -12,-4 -3.5,-4" fill="var(--vio)"/><text class="pl" y="42">${esc(n.n)}</text></g>`});
- s+='</svg>';
- let h=`<h1>Missions nearby</h1><div class="mut">${live.length} live · sample events</div><div class="chips" style="margin-top:12px"><button class="chip${U.ev?' on':''}" aria-pressed="${U.ev}" data-a="ev">Missions</button><button class="chip${U.spots?' on':''}" aria-pressed="${U.spots}" data-a="spots">New spots</button></div>`+s;
- const e=EV.find(x=>x.id===U.sel),n=NS.find(x=>x.id===U.sel);
- if(e){const l=e.end-Date.now(),on=U.active===e.id;
-  h+=`<div class="sheet"><div style="display:flex;justify-content:space-between;align-items:flex-end"><span class="sm" style="color:var(--red);font-weight:700">${on?'Mission active':'Mission · ends in'}</span><span class="big" style="color:var(--red)" data-cd="card" data-end="${e.end}">${hms(l)}</span></div><div class="bar"><i data-ring2 data-end="${e.end}" data-tot="${e.tot*60000}" style="width:${Math.min(100,l/(e.tot*60000)*100)}%;background:var(--red)"></i></div><h2>${esc(e.n)}</h2><div class="mut">${e.dist} m · ${e.walk} min walk</div><div style="color:var(--acc)">${esc(e.info)}</div><div class="row" style="flex-wrap:nowrap"><a class="buy" style="flex:1;background:transparent;border:1px solid var(--red);color:var(--red)!important" href="${e.url}" target="_blank" rel="noopener">Get tickets ↗</a>${on?`<a class="buy" style="flex:1;background:var(--red)" href="https://maps.apple.com/?q=${encodeURIComponent(e.n+' Coyoacán')}" target="_blank" rel="noopener">Open in Maps</a>`:`<button class="buy" style="flex:1;background:var(--red)" data-a="start" data-v="${e.id}">Start mission</button>`}</div>${on?`<button class="ghost" data-a="abort">Abort mission</button>`:''}</div>`}
- else if(n)h+=`<div class="sheet"><span class="sm" style="color:var(--vio);font-weight:700">New spot</span><h2>${esc(n.n)}</h2><div class="mut">${esc(n.d)}</div><div class="mut">${n.dist} m away</div><a class="buy" style="background:var(--vio)" href="https://maps.apple.com/?q=${encodeURIComponent(n.n+' Coyoacán')}" target="_blank" rel="noopener">Open in Maps ↗</a></div>`;
- else h+=`<p class="mut" style="text-align:center">Tap a pin to see the mission.</p>`;
+ const selected=U.events.find(event=>event.id===U.sel);
+ const locationLabel=U.location?'Showing public events within '+U.radius+' km':'Your location is only used after you tap the button below.';
+ const mapContent=U.location?'<div id="event-map" role="application" aria-label="Map of nearby public events"></div>':`<div class="map-placeholder"><div><b>Explore what’s happening nearby</b><p class="mut">${U.locating?'Getting your location…':'Share your location to find public events near you.'}</p></div></div>`;
+ let h=`<h1>Missions nearby</h1><div class="mut">${esc(locationLabel)}</div><div class="map-actions"><button class="buy" data-a="locate" ${U.locating||U.loading?'disabled':''}>${U.locating?'Finding location…':U.location?'Refresh events':'Use my location'}</button><div class="chips" style="margin:0">${[5,10,25].map(radius=>`<button class="chip${U.radius===radius?' on':''}" data-a="radius" data-v="${radius}" aria-pressed="${U.radius===radius}">${radius} km</button>`).join('')}</div></div><div class="map-wrap">${mapContent}</div><p class="mut sm" role="status">${U.eventError?esc(U.eventError):U.loading?'Searching Ticketmaster for events…':U.location?`${U.events.length} public event${U.events.length===1?'':'s'} found · Source: Ticketmaster`:''}</p>`;
+ if(U.events.length)h+=`<h2 style="margin:18px 0 10px">Upcoming events</h2>${U.events.map(event=>`<button class="card event-card${U.sel===event.id?' selected':''}" data-a="event" data-v="${esc(event.id)}"><span class="col"><b>${esc(event.name)}</b><span class="mut">${esc(event.venue)}${event.city?' · '+esc(event.city):''}</span><span class="mut sm">${esc(eventDate(event.dateLabel))}${event.price?' · '+esc(event.price):''}</span></span></button>`).join('')}`;
+ else if(U.location&&!U.loading&&!U.eventError)h+=`<p class="mut">No upcoming events were found in this radius. Try a wider search.</p>`;
+ if(selected)h+=`<div class="sheet"><span class="sm" style="color:var(--acc);font-weight:700">${U.active===selected.id?'Mission active':'Public event'}</span><h2>${esc(selected.name)}</h2><div class="mut">${esc(selected.venue)}${selected.city?' · '+esc(selected.city):''}</div><div>${esc(eventDate(selected.dateLabel))}${selected.price?' · '+esc(selected.price):''}</div><div class="row"><a class="buy" href="${esc(selected.url)}" target="_blank" rel="noopener">Event details ↗</a><a class="ghost" href="https://www.google.com/maps/dir/?api=1&destination=${selected.latitude},${selected.longitude}" target="_blank" rel="noopener">Directions ↗</a>${U.active===selected.id?`<button class="ghost" data-a="abort">End mission</button>`:`<button class="ghost" data-a="start" data-v="${esc(selected.id)}">Start mission</button>`}</div></div>`;
+ else if(!U.location&&!U.eventError)h+=`<p class="mut" style="text-align:center">Use your location to browse nearby public events.</p>`;
  return h}
 
 function settings(){
  const sw=(k,l,d)=>`<div class="set"><div style="flex:1"><b>${l}</b><div class="mut sm">${d}</div></div><button class="sw" role="switch" aria-checked="${!!P.alerts[k]}" aria-label="${l}" data-a="alert" data-v="${k}"><i></i></button></div>`;
- return`<h1>Settings</h1><div class="mut">Alerts are off by default.</div><h2 style="margin-top:20px">Alerts</h2>${sw('m','Mission alerts','Events close by and about to end')}${sw('n','New spots','Restaurants and venues just opened')}<p class="mut sm">This version saves the choice only. Notifications arrive with live data.</p><h2 style="margin-top:20px">Appearance</h2><div class="seg">${['auto|Auto','light|Light','dark|Dark'].map(t=>{const[k,l]=t.split('|');return`<button class="${P.theme===k?'on':''}" data-a="theme" data-v="${k}">${l}</button>`}).join('')}</div><h2 style="margin-top:20px">Sources</h2><p class="mut">Cinépolis, Cinemex, Cineteca Nacional and Cenart (Mexico City only). All sample data for now.</p><button class="ghost" data-a="reset">Replay onboarding from scratch</button>`}
+ return`<h1>Settings</h1><div class="mut">Alerts are off by default.</div><h2 style="margin-top:20px">Alerts</h2>${sw('m','Mission alerts','Events close by and about to end')}${sw('n','New spots','Restaurants and venues just opened')}<p class="mut sm">Alert preferences are saved, but notifications are not configured yet.</p><h2 style="margin-top:20px">Appearance</h2><div class="seg">${['auto|Auto','light|Light','dark|Dark'].map(t=>{const[k,l]=t.split('|');return`<button class="${P.theme===k?'on':''}" data-a="theme" data-v="${k}">${l}</button>`}).join('')}</div><h2 style="margin-top:20px">Sources</h2><p class="mut">Ticketmaster Discovery API for public events and OpenStreetMap for map tiles.</p><button class="ghost" data-a="reset">Replay onboarding from scratch</button>`}
 
 function applyTheme(){const r=document.documentElement;if(P.theme==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',P.theme)}
+let liveMap=null;
+function renderMap(){
+ if(!U.location||!window.L)return;
+ const center=[U.location.latitude,U.location.longitude];
+ liveMap=L.map('event-map',{scrollWheelZoom:false}).setView(center,13);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(liveMap);
+ L.circleMarker(center,{radius:8,color:'#fff',weight:3,fillColor:'#2585e8',fillOpacity:1}).addTo(liveMap).bindTooltip('Your location');
+ U.events.forEach(event=>{
+  const marker=L.marker([event.latitude,event.longitude]).addTo(liveMap);
+  const tooltip=document.createElement('span');tooltip.textContent=event.name;marker.bindTooltip(tooltip);
+  marker.on('click',()=>{U.sel=event.id;render()});
+  if(event.id===U.sel)marker.openTooltip();
+ });
+}
+function refreshEvents(){
+ if(!U.location)return;
+ const requestId=++U.requestId;
+ U.loading=true;U.eventError='';render();
+ fetch('./api/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({latitude:U.location.latitude,longitude:U.location.longitude,radius:U.radius})})
+  .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Unable to load public events.');return data})
+  .then(data=>{if(requestId===U.requestId){U.events=data.events;U.sel=null}})
+  .catch(error=>{if(requestId===U.requestId){U.events=[];U.eventError=error.message||'Unable to load public events.'}})
+  .finally(()=>{if(requestId===U.requestId){U.loading=false;if(U.tab==='missions')render()}})
+}
+function locate(){
+ if(!navigator.geolocation){U.eventError='Location is not supported by this browser.';render();return}
+ U.locating=true;U.eventError='';render();
+ const requestId=++U.requestId;
+ navigator.geolocation.getCurrentPosition(position=>{
+  if(requestId!==U.requestId)return;
+  U.location={latitude:position.coords.latitude,longitude:position.coords.longitude};U.locating=false;
+  refreshEvents();
+ },error=>{
+  if(requestId!==U.requestId)return;
+  U.locating=false;
+  U.eventError=error.code===1?'Location permission was denied. Allow location access in your browser settings.':error.code===3?'Location request timed out. Try again.':'Your location is unavailable right now. Try again.';
+  render();
+ },{enableHighAccuracy:false,timeout:12000,maximumAge:60000});
+}
 function render(){
+ if(liveMap){liveMap.remove();liveMap=null}
  applyTheme();
  $a.innerHTML=U.tab==='movies'?movies():U.tab==='missions'?missions():settings();
  tabs.innerHTML=[['movies','Movies'],['missions','Missions'],['settings','Settings']].map(([k,l])=>`<button class="${U.tab===k?'on':''}" data-a="tab" data-v="${k}" aria-current="${U.tab===k}">${l}</button>`).join('');
- upd()}
-function upd(){
- const now=Date.now();
- document.querySelectorAll('[data-cd]').forEach(el=>{const l=+el.dataset.end-now;el.textContent=el.dataset.cd==='pin'?short(l):hms(l)});
- document.querySelectorAll('[data-ring]').forEach(el=>el.setAttribute('stroke-dashoffset',157*(1-Math.max(0,Math.min(1,(+el.dataset.end-now)/+el.dataset.tot)))));
- document.querySelectorAll('[data-ring2]').forEach(el=>{el.style.width=Math.max(0,Math.min(100,(+el.dataset.end-now)/+el.dataset.tot*100))+'%'})}
+ if(U.tab==='missions')renderMap()}
 const $a=document.getElementById('app'),tabs=document.getElementById('tabs');
 document.addEventListener('click',ev=>{
  const t=ev.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v;
@@ -183,15 +215,21 @@ document.addEventListener('click',ev=>{
  else if(a==='rem')flip(P.remind,v);
  else if(a==='unf')flip(P.follows,v);
  else if(a==='edit'){P.done=false;U.step=0;save()}
- else if(a==='pin'||a==='spot')U.sel=U.sel===v?null:v;
- else if(a==='ev')U.ev=!U.ev;else if(a==='spots')U.spots=!U.spots;
+ else if(a==='event'){U.sel=U.sel===v?null:v}
+ else if(a==='locate'){if(U.location)refreshEvents();else locate()}
+ else if(a==='radius'){U.radius=+v;if(U.location)refreshEvents()}
  else if(a==='start')U.active=v;else if(a==='abort')U.active=null;
  else if(a==='alert'){P.alerts[v]=P.alerts[v]?0:1;save()}
  else if(a==='theme'){P.theme=v;save()}
  else if(a==='reset'){P.genres={};P.follows={};P.done=false;P.remind={};U.step=0;U.tab='movies';save()}
  render()});
-setInterval(upd,1000);
 render();
+const leafletScript=document.createElement('script');
+leafletScript.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+leafletScript.integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+leafletScript.crossOrigin='';
+leafletScript.onload=()=>{if(U.tab==='missions')renderMap()};
+document.head.appendChild(leafletScript);
 if('serviceWorker' in navigator){
  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 }
