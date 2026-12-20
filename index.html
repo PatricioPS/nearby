@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nearby">
+<meta name="theme-color" content="#f6f5fa">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<title>Nearby</title>
+<style>
+:root{--bg:#f6f5fa;--card:#fff;--fg:#14131c;--mut:#5c5a70;--line:#dcd9e8;--acc:#8a5600;--map:#e6e4ef;--road:#fff;--park:#cfe6d2;--red:#c4182b;--vio:#6a3fc4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13131c;--card:#1d1d2a;--fg:#f1f0f5;--mut:#a5a3b5;--line:#2b2b3d;--acc:#f5b83d;--map:#0e1319;--road:#1c2733;--park:#11211d;--red:#ff4d5e;--vio:#b388ff}}
+:root[data-theme="dark"]{--bg:#13131c;--card:#1d1d2a;--fg:#f1f0f5;--mut:#a5a3b5;--line:#2b2b3d;--acc:#f5b83d;--map:#0e1319;--road:#1c2733;--park:#11211d;--red:#ff4d5e;--vio:#b388ff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+#app{max-width:520px;margin:0 auto;padding:16px 16px 100px}
+h1{font-size:30px;line-height:1.1;margin:8px 0 4px;font-weight:800;letter-spacing:-.01em}
+h2{font-size:22px;margin:4px 0;font-weight:700}
+.mut{color:var(--mut);font-size:14px}.sm{font-size:12px}
+button,a.b{font:inherit;color:inherit;cursor:pointer}
+button{-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.seg{display:flex;background:var(--card);border-radius:12px;padding:4px;margin:14px 0}
+.seg button{flex:1;min-height:44px;border:0;background:transparent;border-radius:9px;font-size:14px}
+.seg button.on{background:#f5b83d;color:#13131c;font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.chip{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gbtn{min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:15px}
+.gbtn.on{background:#f5b83d;color:#13131c;border-color:#f5b83d;font-weight:700}
+.card{display:flex;gap:12px;padding:12px;border-radius:16px;background:var(--card);margin-bottom:12px}
+.poster{width:80px;min-height:116px;border-radius:10px;flex:none}
+.col{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
+.badge{align-self:flex-start;font-size:11px;font-weight:600;color:var(--acc);border:1px solid var(--acc);border-radius:6px;padding:2px 6px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
+.match{color:var(--acc);font-weight:700}
+.time{background:var(--line);border-radius:6px;padding:3px 8px;font-size:12px}
+.buy,.cta{min-height:44px;box-sizing:border-box;padding:0 14px;border:0;border-radius:10px;background:#f5b83d;color:#13131c!important;font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.cta{width:100%;height:52px;border-radius:14px;font-size:16px}
+.ghost{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;font-size:14px;font-weight:600}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+.pbtn{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 0;font-size:13px;font-weight:600}
+.av{position:relative;width:72px;height:72px;border-radius:50%;box-sizing:border-box;border:3px solid transparent;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;color:#fff}
+.pbtn.on .av{border-color:#f5b83d}
+.ck{position:absolute;right:-3px;bottom:-3px;width:24px;height:24px;border-radius:50%;background:#f5b83d;color:#13131c;font-size:14px;display:flex;align-items:center;justify-content:center}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs button{flex:1;min-height:56px;border:0;background:transparent;font-size:13px;color:var(--mut)}
+.tabs button.on{color:var(--acc);font-weight:700}
+svg.map{width:100%;height:auto;display:block;border-radius:18px;touch-action:manipulation}
+.mb{fill:var(--map)}.rd{stroke:var(--road);fill:none;stroke-linecap:round}.pk{fill:var(--park)}
+.trk{fill:var(--map);fill-opacity:.85;stroke:var(--line);stroke-width:3}
+.pl{fill:var(--fg);font-size:11px;font-weight:600;text-anchor:middle;paint-order:stroke;stroke:var(--map);stroke-width:3px}
+.sheet{background:var(--card);border-radius:20px;padding:16px;margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%}
+.set{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.sw{width:52px;height:30px;border-radius:15px;border:0;background:var(--line);position:relative;flex:none}
+.sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--mut);transition:left .15s}
+.sw[aria-checked="true"]{background:#f5b83d}.sw[aria-checked="true"] i{left:25px;background:#13131c}
+@media (prefers-reduced-motion:reduce){.sw i{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav class="tabs" id="tabs" aria-label="Sections"></nav>
+<script>
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const KEY='nearby.v1';
+let P={genres:{},follows:{},done:false,remind:{},alerts:{m:0,n:0},theme:'auto'};
+try{Object.assign(P,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
+const U={tab:'movies',sub:'home',src:'All',step:0,ev:true,spots:false,sel:null,active:null};
+const T0=Date.now();
+
+const GL=['Action','Sci-fi','Drama','Indie','Comedy','Horror','Animation','Thriller','Documentary','Romance'];
+const PP={mara:['Mara Lindqvist','Director','ML','#3b4cca','#0f1030','Orbital Drift in cinemas · Ashfall Protocol Feb 6','In cinemas now'],
+jun:['Jun Okabe-Reyes','Director','JO','#c46a3b','#2a1410','Quiet Harbor · Jan 23','New trailer'],
+ines:['Ines Valcourt','Actor','IV','#8a3b9e','#1a0f26','The Salt Meridian · Cineteca Xoco','In cinemas now'],
+ravi:['Ravi Anand','Director','RA','#1f7a6d','#0b1f2a','Glass Frontier · Jan 9','Coming soon'],
+sofia:['Sofia Aranda','Actor','SA','#6b4a2a','#1d1208','Sunday Parade · Cinépolis Perisur','In cinemas now'],
+theo:['Theo Brandt','Director','TB','#2a5a8a','#0b1a2a','Neon Hollow · Cinemex Santa Fe','In cinemas now'],
+lucia:['Lucía Montes','Actor','LM','#8a2a4a','#2a0b14','No upcoming films','Quiet for now'],
+kofi:['Kofi Mensah','Director','KM','#4a7a2a','#12200b','Ash Season · Cinemex Antara','In cinemas now'],
+priya:['Priya Nair','Actor','PN','#7a6a2a','#201c0b','No upcoming films','Quiet for now']};
+const FILMS=[
+{t:'Orbital Drift',m:'Mara Lindqvist · Sci-fi · 2h 12m',g:['Sci-fi','Action'],p:['mara'],src:'Cinépolis',loc:'Cinépolis Oasis',rt:94,im:'8.1',tm:['19:30','21:45'],c:['#3b4cca','#0f1030']},
+{t:'The Salt Meridian',m:'Jun Okabe-Reyes · Drama · 1h 58m',g:['Drama','Indie'],p:['jun','ines'],src:'Cineteca',loc:'Cineteca Xoco',rt:89,im:'7.8',tm:['18:10','20:30','22:50'],c:['#c46a3b','#2a1410']},
+{t:'Neon Hollow',m:'Theo Brandt · Thriller · 1h 44m',g:['Thriller','Horror'],p:['theo'],src:'Cinemex',loc:'Cinemex Santa Fe',rt:82,im:'7.2',tm:['20:00','22:15'],c:['#a02a3a','#1a0a10']},
+{t:'Sunday Parade',m:'Sofia Aranda · Comedy · 1h 36m',g:['Comedy','Animation'],p:['sofia'],src:'Cinépolis',loc:'Cinépolis Perisur',rt:76,im:'6.9',tm:['16:00','18:20'],c:['#d08a2a','#2a1a08']},
+{t:'Ash Season',m:'Kofi Mensah · Action · 2h 05m',g:['Action','Thriller'],p:['kofi'],src:'Cinemex',loc:'Cinemex Antara',rt:85,im:'7.6',tm:['19:10','21:40'],c:['#4a7a2a','#12200b']}];
+const SOON=[
+{k:'glass',t:'Glass Frontier',d:'Jan 9',m:'Sci-fi · Ravi Anand',g:['Sci-fi','Action'],p:['ravi'],c:['#1f7a6d','#0b1f2a']},
+{k:'quiet',t:'Quiet Harbor',d:'Jan 23',m:'Drama · Jun Okabe-Reyes',g:['Drama','Indie'],p:['jun'],c:['#8a3b9e','#1a0f26']},
+{k:'ash',t:'Ashfall Protocol',d:'Feb 6',m:'Action · Mara Lindqvist',g:['Action','Thriller'],p:['mara'],c:['#b8892e','#2a1d08']}];
+const HREF={'Cinépolis':'https://www.cinepolis.com','Cinemex':'https://www.cinemex.com','Cineteca':'https://www.cinetecanacional.net'};
+const EV=[
+{id:'e1',n:'Rooftop Night Market',x:90,y:120,min:42,tot:60,dist:300,walk:4,info:'Entry from $80 MXN · 12 food stalls',url:'https://www.ticketmaster.com.mx'},
+{id:'e2',n:'Indie Gig',x:292,y:200,min:180,tot:240,dist:900,walk:12,info:'Tickets from $250 MXN · live set',url:'https://www.ticketmaster.com.mx'},
+{id:'e3',n:'Art Walk',x:140,y:330,min:2880,tot:4320,dist:1500,walk:19,info:'Free · guided routes',url:'https://www.eventbrite.com.mx'}].map(e=>Object.assign(e,{end:T0+e.min*60000}));
+const NS=[
+{id:'n1',n:'Ember & Rye',x:58,y:262,d:'Wood-fired kitchen · opened 6 days ago',dist:350},
+{id:'n2',n:'Mochi Lab',x:318,y:318,d:'Dessert bar · opened 2 weeks ago',dist:700},
+{id:'n3',n:'Vinyl Bar',x:262,y:78,d:'Listening bar · opened 3 days ago',dist:1100}];
+const ME={x:195,y:240};
+
+const grad=c=>`linear-gradient(160deg,${c[0]},${c[1]})`;
+function score(g,p){let a=0,b=0;g.forEach(x=>{if(P.genres[x])a++});p.forEach(x=>{if(P.follows[x])b++});return Math.min(99,40+Math.min(a,2)*14+Math.min(b,2)*18)}
+function badge(f){const d=f.p.find(x=>P.follows[x]&&PP[x][1]==='Director');if(d)return'Director you follow';const a=f.p.find(x=>P.follows[x]&&PP[x][1]==='Actor');if(a)return PP[a][0]+' stars';const g=f.g.find(x=>P.genres[x]);return g?'Matches '+g:''}
+const flip=(o,k)=>{if(o[k])delete o[k];else o[k]=1;save()};
+const hms=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000);return[Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')};
+const short=ms=>{const m=Math.floor(ms/60000);return ms<=0?'End':m<90?m+'m':m<2880?Math.round(m/60)+'h':Math.round(m/1440)+'d'};
+const urg=ms=>ms<3600000?'#ff4d5e':ms<21600000?'#ffb020':'#35d0ba';
+
+function onboard(){
+ if(U.step===0)return`<h1>What do you like?</h1><p class="mut">Pick as many as you want. You can change this later.</p><div class="grid2" style="margin:14px 0">${GL.map(g=>`<button class="gbtn${P.genres[g]?' on':''}" aria-pressed="${!!P.genres[g]}" data-a="g" data-v="${g}">${g}</button>`).join('')}</div><button class="cta" data-a="step" data-v="1">Continue</button><div style="text-align:center"><button class="ghost" style="border:0" data-a="skip">Skip</button></div>`;
+ const n=Object.keys(P.follows).length;
+ return`<h1>Follow directors and actors</h1><p class="mut">Follow 5 to 10. We will flag their new films.</p><div class="pgrid">${Object.keys(PP).map(k=>`<button class="pbtn${P.follows[k]?' on':''}" aria-pressed="${!!P.follows[k]}" data-a="f" data-v="${k}"><div class="av" style="background:${grad([PP[k][3],PP[k][4]])}">${PP[k][2]}${P.follows[k]?'<span class="ck">✓</span>':''}</div>${esc(PP[k][0])}<span class="mut sm" style="font-weight:400">${PP[k][1]}</span></button>`).join('')}</div><button class="cta" data-a="finish">Done · ${n} followed</button>`}
+function movies(){
+ if(!P.done)return onboard();
+ const seg=['home|In cinemas','soon|Coming soon','following|Following'].map(s=>{const[k,l]=s.split('|');return`<button class="${U.sub===k?'on':''}" data-a="sub" data-v="${k}">${l}</button>`}).join('');
+ let h=`<h1>Now showing</h1><div class="mut">Near Coyoacán, CDMX · sample data</div><div class="seg">${seg}</div>`;
+ if(U.sub==='home'){
+  h+=`<div class="chips">${['All','Cinépolis','Cinemex','Cineteca'].map(s=>`<button class="chip${U.src===s?' on':''}" data-a="src" data-v="${s}">${s}</button>`).join('')}</div>`;
+  FILMS.filter(f=>U.src==='All'||f.src===U.src).map(f=>Object.assign({m2:score(f.g,f.p),b:badge(f)},f)).sort((a,b)=>b.m2-a.m2).forEach(f=>{
+   h+=`<div class="card"><div class="poster" style="background:${grad(f.c)}"></div><div class="col"><b style="font-size:17px">${esc(f.t)}</b><span class="mut">${esc(f.m)}</span>${f.b?`<span class="badge">${esc(f.b)}</span>`:''}<div class="row"><span>RT ${f.rt}%</span><span>IMDb ${f.im}</span><span class="match">${f.m2}% match</span></div><div class="row">${f.tm.map(t=>`<span class="time">${t}</span>`).join('')}</div><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="mut sm">${esc(f.loc)}</span><a class="buy" href="${HREF[f.src]}" target="_blank" rel="noopener" aria-label="Buy tickets for ${esc(f.t)} on the ${f.src} official site">Buy tickets ↗</a></div></div></div>`});
+  h+=`<p class="mut sm" style="text-align:center">Tickets open on the cinema’s official site in your browser.</p>`;
+ }else if(U.sub==='soon'){
+  SOON.forEach(s=>{const on=!!P.remind[s.k];h+=`<div class="card" style="align-items:center"><div class="poster" style="width:56px;min-height:80px;background:${grad(s.c)}"></div><div class="col"><span class="sm" style="color:var(--acc);font-weight:700">${s.d}</span><b>${esc(s.t)}</b><span class="mut">${esc(s.m)}</span><span class="sm">${score(s.g,s.p)}% match</span></div><button class="ghost" style="${on?'border-color:var(--acc);color:var(--acc)':''}" aria-pressed="${on}" data-a="rem" data-v="${s.k}">${on?'Reminder on':'Remind me'}</button></div>`});
+ }else{
+  const ks=Object.keys(P.follows);
+  h+=`<div class="mut" style="margin-bottom:10px">People you follow · ${ks.length}</div>`;
+  if(!ks.length)h+=`<div class="card mut">You are not following anyone yet. Add directors and actors to see their new films here.</div>`;
+  ks.forEach(k=>{h+=`<div class="card" style="align-items:center"><div class="av" style="width:52px;height:52px;font-size:16px;flex:none;background:${grad([PP[k][3],PP[k][4]])}">${PP[k][2]}</div><div class="col"><b>${esc(PP[k][0])} <span class="mut sm" style="font-weight:400">· ${PP[k][1]}</span></b><span class="badge">${PP[k][6]}</span><span class="mut sm">${esc(PP[k][5])}</span></div><button class="ghost" data-a="unf" data-v="${k}" aria-label="Unfollow ${esc(PP[k][0])}">Unfollow</button></div>`});
+  h+=`<div class="row" style="margin-top:8px"><button class="ghost" data-a="edit">Edit taste</button><span class="mut sm">Alerts for followed people are off.</span></div>`;
+ }
+ return h}
+
+function missions(){
+ const live=EV.filter(e=>e.end>Date.now());
+ let s=`<svg class="map" viewBox="0 0 390 420" role="img" aria-label="Map of nearby missions"><rect class="mb" width="390" height="420"/><rect class="pk" x="230" y="20" width="170" height="100" rx="14"/><path class="rd" stroke-width="16" d="M-10 150L400 230"/><path class="rd" stroke-width="14" d="M60 0L190 420"/><path class="rd" stroke-width="12" d="M-10 330L400 290"/><path class="rd" stroke-width="9" d="M300 0L260 420"/>`;
+ const act=EV.find(e=>e.id===U.active);
+ if(act)s+=`<path d="M${ME.x} ${ME.y}L${act.x} ${act.y}" stroke="#ff4d5e" stroke-width="3" stroke-dasharray="6 6" fill="none"/>`;
+ s+=`<circle cx="${ME.x}" cy="${ME.y}" r="24" fill="#4aa3ff" fill-opacity=".2"/><circle cx="${ME.x}" cy="${ME.y}" r="9" fill="#4aa3ff" stroke="#fff" stroke-width="3"/>`;
+ if(U.ev)live.forEach(e=>{const l=e.end-Date.now(),c=urg(l);s+=`<g data-a="pin" data-v="${e.id}" role="button" aria-label="${esc(e.n)}" transform="translate(${e.x} ${e.y})" style="cursor:pointer"><circle class="trk" r="25" ${U.sel===e.id?'stroke="var(--fg)"':''}/><circle data-ring data-end="${e.end}" data-tot="${e.tot*60000}" r="25" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="${157*(1-Math.min(1,l/(e.tot*60000)))}" transform="rotate(-90)"/><circle r="17" fill="${c}"/><text data-cd="pin" data-end="${e.end}" y="4" text-anchor="middle" font-size="12" font-weight="800" fill="#13131c">${short(l)}</text><text class="pl" y="46">${esc(e.n)}</text></g>`});
+ if(U.spots)NS.forEach(n=>{s+=`<g data-a="spot" data-v="${n.id}" role="button" aria-label="${esc(n.n)}, new spot" transform="translate(${n.x} ${n.y})" style="cursor:pointer"><circle class="trk" r="22" stroke="var(--vio)" ${U.sel===n.id?'stroke-width="5"':''}/><polygon points="0,-12 3.5,-4 12,-4 5,2 8,11 0,5 -8,11 -5,2 -12,-4 -3.5,-4" fill="var(--vio)"/><text class="pl" y="42">${esc(n.n)}</text></g>`});
+ s+='</svg>';
+ let h=`<h1>Missions nearby</h1><div class="mut">${live.length} live · sample events</div><div class="chips" style="margin-top:12px"><button class="chip${U.ev?' on':''}" aria-pressed="${U.ev}" data-a="ev">Missions</button><button class="chip${U.spots?' on':''}" aria-pressed="${U.spots}" data-a="spots">New spots</button></div>`+s;
+ const e=EV.find(x=>x.id===U.sel),n=NS.find(x=>x.id===U.sel);
+ if(e){const l=e.end-Date.now(),on=U.active===e.id;
+  h+=`<div class="sheet"><div style="display:flex;justify-content:space-between;align-items:flex-end"><span class="sm" style="color:var(--red);font-weight:700">${on?'Mission active':'Mission · ends in'}</span><span class="big" style="color:var(--red)" data-cd="card" data-end="${e.end}">${hms(l)}</span></div><div class="bar"><i data-ring2 data-end="${e.end}" data-tot="${e.tot*60000}" style="width:${Math.min(100,l/(e.tot*60000)*100)}%;background:var(--red)"></i></div><h2>${esc(e.n)}</h2><div class="mut">${e.dist} m · ${e.walk} min walk</div><div style="color:var(--acc)">${esc(e.info)}</div><div class="row" style="flex-wrap:nowrap"><a class="buy" style="flex:1;background:transparent;border:1px solid var(--red);color:var(--red)!important" href="${e.url}" target="_blank" rel="noopener">Get tickets ↗</a>${on?`<a class="buy" style="flex:1;background:var(--red)" href="https://maps.apple.com/?q=${encodeURIComponent(e.n+' Coyoacán')}" target="_blank" rel="noopener">Open in Maps</a>`:`<button class="buy" style="flex:1;background:var(--red)" data-a="start" data-v="${e.id}">Start mission</button>`}</div>${on?`<button class="ghost" data-a="abort">Abort mission</button>`:''}</div>`}
+ else if(n)h+=`<div class="sheet"><span class="sm" style="color:var(--vio);font-weight:700">New spot</span><h2>${esc(n.n)}</h2><div class="mut">${esc(n.d)}</div><div class="mut">${n.dist} m away</div><a class="buy" style="background:var(--vio)" href="https://maps.apple.com/?q=${encodeURIComponent(n.n+' Coyoacán')}" target="_blank" rel="noopener">Open in Maps ↗</a></div>`;
+ else h+=`<p class="mut" style="text-align:center">Tap a pin to see the mission.</p>`;
+ return h}
+
+function settings(){
+ const sw=(k,l,d)=>`<div class="set"><div style="flex:1"><b>${l}</b><div class="mut sm">${d}</div></div><button class="sw" role="switch" aria-checked="${!!P.alerts[k]}" aria-label="${l}" data-a="alert" data-v="${k}"><i></i></button></div>`;
+ return`<h1>Settings</h1><div class="mut">Alerts are off by default.</div><h2 style="margin-top:20px">Alerts</h2>${sw('m','Mission alerts','Events close by and about to end')}${sw('n','New spots','Restaurants and venues just opened')}<p class="mut sm">This version saves the choice only. Notifications arrive with live data.</p><h2 style="margin-top:20px">Appearance</h2><div class="seg">${['auto|Auto','light|Light','dark|Dark'].map(t=>{const[k,l]=t.split('|');return`<button class="${P.theme===k?'on':''}" data-a="theme" data-v="${k}">${l}</button>`}).join('')}</div><h2 style="margin-top:20px">Sources</h2><p class="mut">Cinépolis, Cinemex, Cineteca Nacional and Cenart (Mexico City only). All sample data for now.</p><button class="ghost" data-a="reset">Replay onboarding from scratch</button>`}
+
+function applyTheme(){const r=document.documentElement;if(P.theme==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',P.theme)}
+function render(){
+ applyTheme();
+ $a.innerHTML=U.tab==='movies'?movies():U.tab==='missions'?missions():settings();
+ tabs.innerHTML=[['movies','Movies'],['missions','Missions'],['settings','Settings']].map(([k,l])=>`<button class="${U.tab===k?'on':''}" data-a="tab" data-v="${k}" aria-current="${U.tab===k}">${l}</button>`).join('');
+ upd()}
+function upd(){
+ const now=Date.now();
+ document.querySelectorAll('[data-cd]').forEach(el=>{const l=+el.dataset.end-now;el.textContent=el.dataset.cd==='pin'?short(l):hms(l)});
+ document.querySelectorAll('[data-ring]').forEach(el=>el.setAttribute('stroke-dashoffset',157*(1-Math.max(0,Math.min(1,(+el.dataset.end-now)/+el.dataset.tot)))));
+ document.querySelectorAll('[data-ring2]').forEach(el=>{el.style.width=Math.max(0,Math.min(100,(+el.dataset.end-now)/+el.dataset.tot*100))+'%'})}
+const $a=document.getElementById('app'),tabs=document.getElementById('tabs');
+document.addEventListener('click',ev=>{
+ const t=ev.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v;
+ if(a==='tab'){U.tab=v;window.scrollTo(0,0)}
+ else if(a==='sub')U.sub=v;else if(a==='src')U.src=v;
+ else if(a==='g')flip(P.genres,v);else if(a==='f')flip(P.follows,v);
+ else if(a==='step'){U.step=+v;window.scrollTo(0,0)}
+ else if(a==='skip'||a==='finish'){P.done=true;U.step=0;save();window.scrollTo(0,0)}
+ else if(a==='rem')flip(P.remind,v);
+ else if(a==='unf')flip(P.follows,v);
+ else if(a==='edit'){P.done=false;U.step=0;save()}
+ else if(a==='pin'||a==='spot')U.sel=U.sel===v?null:v;
+ else if(a==='ev')U.ev=!U.ev;else if(a==='spots')U.spots=!U.spots;
+ else if(a==='start')U.active=v;else if(a==='abort')U.active=null;
+ else if(a==='alert'){P.alerts[v]=P.alerts[v]?0:1;save()}
+ else if(a==='theme'){P.theme=v;save()}
+ else if(a==='reset'){P.genres={};P.follows={};P.done=false;P.remind={};U.step=0;U.tab='movies';save()}
+ render()});
+setInterval(upd,1000);
+render();
+if('serviceWorker' in navigator){
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
